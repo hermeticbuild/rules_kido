@@ -7,6 +7,7 @@ def _generator_impl(ctx):
     suffix = ".js" if ctx.attr.esbuild else ".txt"
     source = ctx.actions.declare_file(ctx.label.name + "/input file" + suffix)
     result = ctx.actions.declare_file(ctx.label.name + "/output file" + suffix)
+    outputs = [result]
     ctx.actions.write(source, ctx.attr.input)
 
     args = ctx.actions.args()
@@ -18,6 +19,10 @@ def _generator_impl(ctx):
     else:
         darwin_actions.add_path(runner, args, result)
         args.add_all(["space value", "", "$literal"])
+        tree = ctx.actions.declare_directory(ctx.label.name + "/output tree")
+        args.add("--tree")
+        darwin_actions.add_path(runner, args, tree)
+        outputs.append(tree)
         env = {"RULES_KIDO_FIXTURE_VALUE": "declared action environment"}
 
     darwin_actions.run(
@@ -27,10 +32,10 @@ def _generator_impl(ctx):
         arguments = [args],
         env = env,
         inputs = [source],
-        outputs = [result],
+        outputs = outputs,
         mnemonic = "DarwinGenerator",
     )
-    return [DefaultInfo(files = depset([result]))]
+    return [DefaultInfo(files = depset(outputs))]
 
 darwin_generator = rule(
     implementation = _generator_impl,

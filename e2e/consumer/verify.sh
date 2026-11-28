@@ -27,6 +27,7 @@ values=<space value><><$literal>
 env=<declared action environment>
 action input
 EXPECTED
+    printf 'action input\n' | diff -u - 'source_result/output tree/nested/result.txt'
     status=0
     "$wrapper" --fail > "$TEST_TMPDIR/stdout" 2> "$TEST_TMPDIR/stderr" || status=$?
     if [[ "$status" != 37 ]]; then

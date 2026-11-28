@@ -7,7 +7,8 @@ through Bzlmod.
 - `source_test` uses hermetic-llvm to compile a Darwin arm64 C executable. It
   checks the guest OS and architecture, arguments, the executable's runfiles,
   additional wrapper runfiles, a nonzero exit status, and a generate action
-  with declared inputs, environment, and an output file.
+  with declared inputs, environment, an output file, and a nested file in an
+  output directory.
 - `prebuilt_test` uses the upstream [esbuild 0.25.12 macOS arm64 npm package](https://www.npmjs.com/package/@esbuild/darwin-arm64/v/0.25.12).
   Bazel verifies the archive digest. Both the executable wrapper and the
   generate action run its `bin/esbuild` and produce the expected JavaScript.
