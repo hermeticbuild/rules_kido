@@ -136,11 +136,18 @@ func run(ctx context.Context, args []string) (int, error) {
 		"KIDO_ACCEL=tcg",
 		"KIDO_QEMU=" + qemu,
 	}
+	if len(s.Outputs) != 0 {
+		hostEnv = append(hostEnv, "KIDO_REQUIRE_COPY_BACK=1")
+	}
 	if status, err := execute(ctx, hostEnv, false, kido, "load", "-q", "-i", archive); err != nil || status != 0 {
 		return 125, fmt.Errorf("loading guest image (exit %d): %w", status, errOrExit(err))
 	}
 
-	cmd := []string{"run", "--rm", "--pull", "never", "--network", "none", "--copy-mounts", "--entrypoint=", "--interactive", "--workdir", path.Join(guestRoot, s.Cwd), "-v", work + ":" + guestRoot}
+	cmd := []string{
+		"run", "--rm", "--pull", "never", "--network", "none",
+		"--cpus", "1", "--copy-mounts", "--entrypoint=", "--interactive",
+		"--workdir", path.Join(guestRoot, s.Cwd), "-v", work + ":" + guestRoot,
+	}
 	for _, key := range slices.Sorted(maps.Keys(env)) {
 		cmd = append(cmd, "--env", key+"="+env[key])
 	}

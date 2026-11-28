@@ -309,6 +309,9 @@ func copyOutput(ctx context.Context, stage *os.Root, out output) error {
 	if out.Directory && !info.IsDir() || !out.Directory && !info.Mode().IsRegular() {
 		return fmt.Errorf("unexpected output file type %v", info.Mode().Type())
 	}
+	if out.Directory {
+		return copyOutputTree(ctx, stage, out)
+	}
 	dir := filepath.Dir(out.Dest)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -324,24 +327,39 @@ func copyOutput(ctx context.Context, stage *os.Root, out output) error {
 	}
 	defer dst.Close()
 	const artifact = "artifact"
-	if out.Directory {
-		src, err := stage.OpenRoot(out.Src)
-		if err != nil {
-			return err
-		}
-		defer src.Close()
-		if err := copyTree(ctx, src.FS(), dst, artifact); err != nil {
-			return err
-		}
-	} else {
-		src, err := stage.Open(out.Src)
-		if err != nil {
-			return err
-		}
-		defer src.Close()
-		if err := copyFile(ctx, dst, artifact, info.Mode().Perm(), src); err != nil {
-			return err
-		}
+	src, err := stage.Open(out.Src)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	if err := copyFile(ctx, dst, artifact, info.Mode().Perm(), src); err != nil {
+		return err
 	}
 	return os.Rename(filepath.Join(tmp, artifact), out.Dest)
+}
+
+func copyOutputTree(ctx context.Context, stage *os.Root, out output) error {
+	// Bazel may precreate a tree artifact root or mount it into the action's
+	// sandbox. Populate that directory in place.
+	if err := os.MkdirAll(out.Dest, 0o755); err != nil {
+		return err
+	}
+	info, err := os.Lstat(out.Dest)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("output destination %q must be a directory", out.Dest)
+	}
+	dst, err := os.OpenRoot(out.Dest)
+	if err != nil {
+		return err
+	}
+	defer dst.Close()
+	src, err := stage.OpenRoot(out.Src)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	return copyTree(ctx, src.FS(), dst, ".")
 }

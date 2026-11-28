@@ -21,6 +21,7 @@ KIDO_COMMIT = "737ca58f5c9df2cfbff96735f767528244cd9cb1"
 KIDO_URL = f"https://codeload.github.com/kido-sh/kido/tar.gz/{KIDO_COMMIT}"
 KIDO_SHA256 = "01e9b230114148309a62d7c1de22ea58208b825ddfd7ee8a1d46bf8c6bc20780"
 RUNNER = Path(__file__).resolve().parent
+KIDO_PATCHES = (RUNNER / "kido-tcg-clock.patch", RUNNER / "kido-copy-back.patch")
 
 
 def go_environment():
@@ -52,7 +53,10 @@ def fetch_kido(work):
         raise RuntimeError("Kido source checksum mismatch")
     with tarfile.open(archive, "r:gz") as tar:
         tar.extractall(work, filter="data")
-    return work / f"kido-{KIDO_COMMIT}"
+    source = work / f"kido-{KIDO_COMMIT}"
+    for patch in KIDO_PATCHES:
+        subprocess.run(["git", "apply", "--whitespace=error", str(patch)], cwd=source, check=True)
+    return source
 
 
 def sha256(file):
@@ -81,10 +85,12 @@ def notices(kido, env):
             "rules_kido runner source is in the source archive for this release.\n"
             f"Kido {KIDO_VERSION} source: {KIDO_URL}\n"
             f"Kido source SHA-256: {KIDO_SHA256}\n"
+            "Kido source changes are in sources/*.patch.\n"
             f"Go source: https://go.dev/dl/{GO_VERSION}.src.tar.gz\n"
             "Kido module versions and checksums are in licenses/kido/go.mod and go.sum.\n"
         ).encode(),
     }
+    files.update({f"sources/{patch.name}": patch.read_bytes() for patch in KIDO_PATCHES})
     files.update(license_files(kido, "licenses/kido"))
     files.update(license_files(goroot / "src/vendor", "licenses/go/vendor"))
     output = subprocess.check_output(["go", "mod", "download", "-json"], cwd=kido, env=env, text=True)
