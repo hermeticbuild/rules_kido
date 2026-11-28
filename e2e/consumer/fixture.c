@@ -1,6 +1,9 @@
+#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/utsname.h>
 
 #if !defined(__APPLE__) || !defined(__aarch64__)
@@ -19,13 +22,41 @@ static int copy_line(FILE *out, const char *path) {
     return copied;
 }
 
+static int write_tree(const char *directory, const char *input) {
+    char path[PATH_MAX];
+    int length = snprintf(path, sizeof(path), "%s/nested/result.txt", directory);
+    if (length < 0 || (size_t)length >= sizeof(path)) {
+        fputs("Output tree path is too long\n", stderr);
+        return 0;
+    }
+    if (mkdir(directory, 0777) != 0 && errno != EEXIST) {
+        perror(directory);
+        return 0;
+    }
+    char *separator = strrchr(path, '/');
+    *separator = '\0';
+    if (mkdir(path, 0777) != 0 && errno != EEXIST) {
+        perror(path);
+        return 0;
+    }
+    *separator = '/';
+    FILE *out = fopen(path, "w");
+    if (!out) {
+        perror(path);
+        return 0;
+    }
+    int copied = copy_line(out, input);
+    return fclose(out) == 0 && copied;
+}
+
 int main(int argc, char **argv) {
     if (argc == 2 && strcmp(argv[1], "--fail") == 0) {
         fputs("Darwin fixture failed as requested\n", stderr);
         return 37;
     }
-    if (argc != 6 && argc != 7) {
-        fprintf(stderr, "Expected input, output, three values [and wrapper input], got %d args\n", argc - 1);
+    int has_tree = argc == 8 && strcmp(argv[6], "--tree") == 0;
+    if (argc != 6 && argc != 7 && !has_tree) {
+        fprintf(stderr, "Expected input, output, three values and optional inputs or tree, got %d args\n", argc - 1);
         return 2;
     }
     struct utsname host;
@@ -44,5 +75,8 @@ int main(int argc, char **argv) {
         fprintf(out, "env=<%s>\n", value);
     }
     int copied = copy_line(out, argv[1]) && (argc != 7 || copy_line(out, argv[6]));
-    return fclose(out) == 0 && copied ? 0 : 5;
+    if (fclose(out) != 0 || !copied) {
+        return 5;
+    }
+    return has_tree && !write_tree(argv[7], argv[1]) ? 6 : 0;
 }
