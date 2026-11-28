@@ -46,6 +46,7 @@ def _action_config(config):
     }
     if config.manifest:
         spec["tool_runfiles_manifest"] = config.manifest.path
+        spec["tool_runfiles_dir"] = config.payload.path + ".runfiles"
     return json.encode(spec)
 
 def _run(
