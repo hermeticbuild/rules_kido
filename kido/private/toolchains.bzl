@@ -1,36 +1,10 @@
-"""Darwin execution backends and isolated QEMU toolchain resolution."""
+"""Darwin execution backends and their QEMU dependencies."""
 
+load("@rules_qemu//qemu:qemu_system_toolchain.bzl", "QemuSystemToolchainInfo", "qemu_system_toolchain")
 load(":repositories.bzl", "GUEST_IMAGE")
 
 RUNNER_TYPE = Label("//kido:runner_toolchain_type")
 WRAPPER_TYPE = Label("//kido:wrapper_toolchain_type")
-
-_QEMU_TYPE = Label("@rules_qemu//qemu:target_toolchain_type")
-_PLATFORMS = "//command_line_option:platforms"
-
-def _select_qemu_platform(_settings, attr):
-    return {_PLATFORMS: [str(attr.qemu_platform)]}
-
-_qemu_transition = transition(
-    implementation = _select_qemu_platform,
-    inputs = [],
-    outputs = [_PLATFORMS],
-)
-
-_QemuInfo = provider(doc = "QEMU system-mode files for a Kido Linux runtime.", fields = ["system"])
-
-def _qemu_impl(ctx):
-    system = ctx.toolchains[_QEMU_TYPE].qemu_system_info
-    if system.system_target != "aarch64-softmmu":
-        fail("rules_kido requires aarch64-softmmu, got " + system.system_target)
-    return [_QemuInfo(system = system)]
-
-# This rule only reads a provider. Select the QEMU artifact by its future
-# runtime platform while allowing analysis and wrapper creation on macOS.
-_qemu = rule(
-    implementation = _qemu_impl,
-    toolchains = [_QEMU_TYPE],
-)
 
 def _native_impl(_ctx):
     return [platform_common.ToolchainInfo(darwin = struct(backend = "native"))]
@@ -38,7 +12,7 @@ def _native_impl(_ctx):
 _native = rule(implementation = _native_impl)
 
 def _linux_impl(ctx):
-    qemu = ctx.attr.qemu[0][_QemuInfo].system
+    qemu = ctx.attr.qemu[QemuSystemToolchainInfo]
     files = depset(
         [ctx.file.kido, ctx.file.image, qemu.qemu_system, qemu.qemu_img, qemu.system_data_anchor],
         transitive = [depset(ctx.files.image_files), qemu.system_data_files],
@@ -62,11 +36,7 @@ _linux = rule(
         "image_files": attr.label(allow_files = True, mandatory = True),
         "kido": attr.label(allow_single_file = True, mandatory = True),
         "launcher": attr.label(allow_single_file = True, mandatory = True),
-        "qemu": attr.label(cfg = _qemu_transition, providers = [_QemuInfo], mandatory = True),
-        "qemu_platform": attr.label(providers = [platform_common.PlatformInfo], mandatory = True),
-        "_allowlist_function_transition": attr.label(
-            default = "@bazel_tools//tools/allowlists/function_transition_allowlist",
-        ),
+        "qemu": attr.label(providers = [QemuSystemToolchainInfo], mandatory = True),
     },
 )
 
@@ -90,16 +60,26 @@ def declare_toolchains():
     _native(name = "darwin_arm64")
     _register("darwin_arm64", ["@platforms//os:osx", "@platforms//cpu:aarch64"])
 
-    _qemu(
-        name = "qemu",
-        target_compatible_with = ["kido_qemu"],
-    )
     for arch, cpu in [("amd64", "x86_64"), ("arm64", "aarch64")]:
         name = "linux_" + arch
+        qemu_data = "@qemu_system_data_prebuilt_linux_{}//:qemu-system-data".format(arch)
+
+        # Select these artifacts by the Kido backend's host architecture.
+        # Global QEMU registrations can select a different system target.
+        qemu_system_toolchain(
+            name = name + "_qemu",
+            machine = "virt",
+            qemu_img = "@qemu_img_prebuilt_linux_{}//:qemu-img".format(arch),
+            qemu_system = "@qemu_system_bin_prebuilt_linux_{}_aarch64_softmmu//:qemu-system-aarch64".format(arch),
+            system_data = qemu_data,
+            system_data_anchor = qemu_data,
+            system_target = "aarch64-softmmu",
+            tags = ["manual"],
+            target_arch = "aarch64",
+        )
         _linux(
             name = name,
-            qemu = "qemu",
-            qemu_platform = "qemu_" + name,
+            qemu = name + "_qemu",
             kido = "@kido_runtime_linux_{}//:kido".format(arch),
             launcher = "@kido_runtime_linux_{}//:kido-runner".format(arch),
             image = "@kido_guest//:index.json",
