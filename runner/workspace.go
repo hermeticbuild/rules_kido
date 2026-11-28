@@ -125,27 +125,72 @@ func stageWorkspace(ctx context.Context, stage *os.Root, resolve resolver, s spe
 		}
 		env["RUNFILES_DIR"] = guestRoot
 	}
-	if s.ToolRunfilesManifest != "" {
-		manifest, err := resolve(s.ToolRunfilesManifest)
-		if err != nil {
-			return nil, err
-		}
-		entries, err := readManifest(manifest)
-		if err != nil {
-			return nil, err
-		}
+	if s.ToolRunfilesDir != "" || s.ToolRunfilesManifest != "" {
 		dir := s.Tool + ".runfiles"
-		if err := stage.Mkdir(dir, 0o755); err != nil {
-			return nil, err
-		}
-		for key, src := range entries {
-			if err := addInput(ctx, stage, filepath.Abs, input{Src: src, Dest: path.Join(dir, key)}); err != nil {
-				return nil, fmt.Errorf("staging tool runfile %q: %w", key, err)
-			}
+		if err := stageToolRunfiles(ctx, stage, resolve, s, dir); err != nil {
+			return nil, fmt.Errorf("staging tool runfiles: %w", err)
 		}
 		env["RUNFILES_DIR"] = path.Join(guestRoot, dir)
 	}
 	return env, nil
+}
+
+func stageToolRunfiles(ctx context.Context, stage *os.Root, resolve resolver, s spec, dest string) error {
+	if s.ToolRunfilesDir != "" {
+		src, err := resolve(s.ToolRunfilesDir)
+		if err == nil {
+			src, err = filepath.EvalSymlinks(src)
+		}
+		if err == nil {
+			return copyRunfiles(ctx, src, stage, dest)
+		}
+		if !errors.Is(err, os.ErrNotExist) || s.ToolRunfilesManifest == "" {
+			return err
+		}
+	}
+	manifest, err := resolve(s.ToolRunfilesManifest)
+	if err != nil {
+		return err
+	}
+	entries, err := readManifest(manifest)
+	if err != nil {
+		return err
+	}
+	if err := stage.MkdirAll(dest, 0o755); err != nil {
+		return err
+	}
+	for key, src := range entries {
+		if err := addInput(ctx, stage, filepath.Abs, input{Src: src, Dest: path.Join(dest, key)}); err != nil {
+			return fmt.Errorf("staging tool runfile %q: %w", key, err)
+		}
+	}
+	return nil
+}
+
+// A Bazel runfiles tree may contain absolute aliases to declared action inputs.
+// Treat each alias as a top-level input, retaining the normal restrictions on
+// symlinks within its target when it points to a directory artifact.
+func copyRunfiles(ctx context.Context, src string, dst *os.Root, name string) error {
+	return filepath.WalkDir(src, func(file string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(src, file)
+		if err != nil {
+			return err
+		}
+		if rel == "MANIFEST" {
+			return nil
+		}
+		target := path.Join(name, rel)
+		if d.IsDir() {
+			return dst.MkdirAll(target, 0o755)
+		}
+		return copyInput(ctx, file, dst, target)
+	})
 }
 
 func addInput(ctx context.Context, stage *os.Root, resolve resolver, in input) error {

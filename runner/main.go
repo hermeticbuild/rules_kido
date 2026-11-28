@@ -38,6 +38,7 @@ type spec struct {
 	InheritEnv           []string          `json:"inherit_env"`
 	Inputs               []input           `json:"inputs"`
 	Outputs              []output          `json:"outputs"`
+	ToolRunfilesDir      string            `json:"tool_runfiles_dir"`
 	ToolRunfilesManifest string            `json:"tool_runfiles_manifest"`
 	Runfiles             bool              `json:"runfiles"`
 	Kido                 string            `json:"kido"`
