@@ -250,6 +250,11 @@ func copyTree(ctx context.Context, src fs.FS, dst *os.Root, name string) error {
 			if filepath.IsAbs(link) || !filepath.IsLocal(path.Join(path.Dir(entry), link)) {
 				return fmt.Errorf("symbolic link %q escapes its declared tree", entry)
 			}
+			// The source's os.Root also checks the resolved path through
+			// other links, which can give .. a different meaning.
+			if _, err := fs.Stat(src, entry); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return fmt.Errorf("checking symbolic link %q in its declared tree: %w", entry, err)
+			}
 			return dst.Symlink(link, target)
 		case d.Type().IsRegular():
 			info, err := d.Info()
