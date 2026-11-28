@@ -60,11 +60,19 @@ def sha256(file):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def license_files(root, archive_prefix):
+    return {
+        f"{archive_prefix}/{file.relative_to(root)}": file.read_bytes()
+        for pattern in ("LICENSE*", "COPYING*", "NOTICE*", "PATENTS*")
+        for file in root.rglob(pattern)
+        if file.is_file()
+    }
+
+
 def notices(kido, env):
     goroot = Path(subprocess.check_output(["go", "env", "GOROOT"], env=env, text=True).strip())
     files = {
         "licenses/rules_kido/LICENSE": (RUNNER.parent / "LICENSE").read_bytes(),
-        "licenses/kido/LICENSE": (kido / "LICENSE").read_bytes(),
         "licenses/go/LICENSE": (goroot / "LICENSE").read_bytes(),
         "licenses/go/PATENTS": (goroot / "PATENTS").read_bytes(),
         "licenses/kido/go.mod": (kido / "go.mod").read_bytes(),
@@ -77,18 +85,14 @@ def notices(kido, env):
             "Kido module versions and checksums are in licenses/kido/go.mod and go.sum.\n"
         ).encode(),
     }
+    files.update(license_files(kido, "licenses/kido"))
+    files.update(license_files(goroot / "src/vendor", "licenses/go/vendor"))
     output = subprocess.check_output(["go", "mod", "download", "-json"], cwd=kido, env=env, text=True)
     decoder = json.JSONDecoder()
     while output.strip():
         module, end = decoder.raw_decode(output.lstrip())
         output = output.lstrip()[end:]
-        for name in ("LICENSE*", "NOTICE*", "PATENTS*"):
-            for file in Path(module["Dir"]).glob(name):
-                files[f"licenses/{module['Path']}/{file.name}"] = file.read_bytes()
-    for name in ("LICENSE*", "NOTICE*", "PATENTS*"):
-        vendor = goroot / "src/vendor"
-        for file in vendor.rglob(name):
-            files[f"licenses/go/vendor/{file.relative_to(vendor)}"] = file.read_bytes()
+        files.update(license_files(Path(module["Dir"]), f"licenses/{module['Path']}"))
     return files
 
 
