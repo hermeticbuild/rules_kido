@@ -1,0 +1,47 @@
+Permit a pinned offline import when the worker cannot report storage capacity.
+Preserve known free-space limits and all checks on actual writes.
+
+diff --git a/internal/runtime/imageio.go b/internal/runtime/imageio.go
+index d8c301f..dac05cc 100644
+--- a/internal/runtime/imageio.go
++++ b/internal/runtime/imageio.go
+@@ -1030,2 +1030,11 @@ func ociCheckFree(f *os.File, need int64) error {
+ 	}
++	return ociCheckCapacity(st, need)
++}
++
++func ociCheckCapacity(st syscall.Statfs_t, need int64) error {
++	// Some remote sandboxes leave capacity fields unset. The caller can opt
++	// in for its pinned offline import and rely on the actual write errors.
++	if st.Blocks == 0 && st.Bavail == 0 && os.Getenv("KIDO_ALLOW_UNREPORTED_IMPORT_CAPACITY") == "1" {
++		return nil
++	}
+ 	free := int64(st.Bavail) * int64(st.Bsize)
+diff --git a/internal/runtime/imageio_test.go b/internal/runtime/imageio_test.go
+index 86ad0ab..f51c8dc 100644
+--- a/internal/runtime/imageio_test.go
++++ b/internal/runtime/imageio_test.go
+@@ -28,2 +28,23 @@ const ioTestDiskSize = 64 << 20
+
++func TestOCIUnreportedCapacityWithOptIn(t *testing.T) {
++	t.Setenv("KIDO_ALLOW_UNREPORTED_IMPORT_CAPACITY", "1")
++	if err := ociCheckCapacity(syscall.Statfs_t{}, 4096); err != nil {
++		t.Fatalf("unreported capacity rejected: %v", err)
++	}
++}
++
++func TestOCIReportedExhaustionWithOptIn(t *testing.T) {
++	t.Setenv("KIDO_ALLOW_UNREPORTED_IMPORT_CAPACITY", "1")
++	if err := ociCheckCapacity(syscall.Statfs_t{Blocks: 4096, Bsize: 4096}, 4096); err == nil {
++		t.Fatal("an exhausted filesystem with reported capacity was accepted")
++	}
++}
++
++func TestOCIUnreportedCapacityWithoutOptIn(t *testing.T) {
++	t.Setenv("KIDO_ALLOW_UNREPORTED_IMPORT_CAPACITY", "")
++	if err := ociCheckCapacity(syscall.Statfs_t{}, 4096); err == nil {
++		t.Fatal("unreported capacity was accepted without opt-in")
++	}
++}
++
+ func ioRandom(n int) []byte {

@@ -21,7 +21,11 @@ KIDO_COMMIT = "737ca58f5c9df2cfbff96735f767528244cd9cb1"
 KIDO_URL = f"https://codeload.github.com/kido-sh/kido/tar.gz/{KIDO_COMMIT}"
 KIDO_SHA256 = "01e9b230114148309a62d7c1de22ea58208b825ddfd7ee8a1d46bf8c6bc20780"
 RUNNER = Path(__file__).resolve().parent
-KIDO_PATCHES = (RUNNER / "kido-tcg-clock.patch", RUNNER / "kido-copy-back.patch")
+KIDO_PATCHES = (
+    RUNNER / "kido-tcg-clock.patch",
+    RUNNER / "kido-copy-back.patch",
+    RUNNER / "kido-reported-capacity.patch",
+)
 
 
 def go_environment():

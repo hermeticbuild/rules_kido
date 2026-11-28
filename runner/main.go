@@ -17,7 +17,10 @@ import (
 	"time"
 )
 
-const guestRoot = "/work"
+const (
+	guestRoot      = "/work"
+	pinnedGuestRef = "ghcr.io/kido-sh/darwin:26.5"
+)
 
 type input struct {
 	Src  string `json:"src"`
@@ -139,7 +142,11 @@ func run(ctx context.Context, args []string) (int, error) {
 	if len(s.Outputs) != 0 {
 		hostEnv = append(hostEnv, "KIDO_REQUIRE_COPY_BACK=1")
 	}
-	if status, err := execute(ctx, hostEnv, false, kido, "load", "-q", "-i", archive); err != nil || status != 0 {
+	loadEnv := hostEnv
+	if s.ImageRef == pinnedGuestRef && path.Base(s.Image) == "index.json" {
+		loadEnv = append(loadEnv, "KIDO_ALLOW_UNREPORTED_IMPORT_CAPACITY=1")
+	}
+	if status, err := execute(ctx, loadEnv, false, kido, "load", "-q", "-i", archive); err != nil || status != 0 {
 		return 125, fmt.Errorf("loading guest image (exit %d): %w", status, errOrExit(err))
 	}
 

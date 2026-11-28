@@ -18,6 +18,11 @@ Guest time can advance at a different rate from host wall time. Counting guest
 instructions prevents host scheduling pauses from triggering Darwin kernel
 spinlock timeouts during emulation.
 
+The runner allows the pinned Darwin 26.5 OCI image to load on workers that
+report zero total filesystem blocks. Streaming writes still report actual disk
+exhaustion, and Kido retains its free-space check for filesystems that report
+their capacity.
+
 Actions with declared outputs fail when Kido reports an incomplete copy-back.
 This includes guest files that Kido excludes because they have multiple hard
 links. Use independent files for outputs that share the same contents.
