@@ -1,0 +1,40 @@
+load(":payload.bzl", "payload_platform")
+load(":toolchains.bzl", "declare_toolchains")
+
+payload_platform(
+    name = "payload_platform",
+    visibility = ["//kido:__pkg__"],
+)
+
+constraint_setting(name = "qemu_runtime")
+
+constraint_value(
+    name = "kido_qemu",
+    constraint_setting = "qemu_runtime",
+)
+
+config_setting(
+    name = "qemu_resolution",
+    constraint_values = ["kido_qemu"],
+    visibility = ["//visibility:public"],
+)
+
+platform(
+    name = "qemu_linux_amd64",
+    constraint_values = [
+        "kido_qemu",
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+)
+
+platform(
+    name = "qemu_linux_arm64",
+    constraint_values = [
+        "kido_qemu",
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+)
+
+declare_toolchains()

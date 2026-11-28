@@ -1,0 +1,29 @@
+module(
+    name = "rules_kido",
+    version = "0.1.0",
+    bazel_compatibility = [">=8.5.0"],
+)
+
+bazel_dep(name = "hermetic_launcher", version = "0.0.17")
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "rules_qemu", version = "0.3.0")
+
+qemu = use_extension("@rules_qemu//qemu/extension:qemu.bzl", "qemu")
+qemu.system_toolchain(
+    system_target = "aarch64-softmmu",
+    target_settings = ["//kido/private:qemu_resolution"],
+)
+use_repo(qemu, "qemu_system_toolchains", "qemu_user_toolchains")
+
+runtime = use_extension("//kido/private:repositories.bzl", "runtime")
+use_repo(
+    runtime,
+    "kido_guest",
+    "kido_runtime_linux_amd64",
+    "kido_runtime_linux_arm64",
+)
+
+register_toolchains(
+    "//kido/private:all",
+    "@qemu_system_toolchains//:all",
+)
