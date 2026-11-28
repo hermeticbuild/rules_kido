@@ -1,0 +1,88 @@
+Reject incomplete copy-back when rules_kido expects declared outputs.
+Use the host mount diagnostic writer for failures and report retained
+deletions separately, since discarded workspace inputs are expected.
+
+diff --git a/cmd/kido/lifecycle.go b/cmd/kido/lifecycle.go
+index d1253b2..5eff779 100644
+--- a/cmd/kido/lifecycle.go
++++ b/cmd/kido/lifecycle.go
+@@ -65,2 +65,5 @@ func ctrFinish(rt *runtime.Runtime, id string, vmPID, status int, execErr error,
+ 			fmt.Fprintln(os.Stderr, "kido: remove:", err)
++			if status == 0 && os.Getenv("KIDO_REQUIRE_COPY_BACK") == "1" {
++				return 125
++			}
+ 		}
+diff --git a/internal/mount/apply.go b/internal/mount/apply.go
+index 9f52e12..16917a7 100644
+--- a/internal/mount/apply.go
++++ b/internal/mount/apply.go
+@@ -33,2 +33,7 @@ var errBudget = errors.New("the container sent back more than the copy-back limi
+ func Apply(dir string, warn io.Writer) {
++	ApplyWithAdvisories(dir, warn, warn)
++}
++
++// ApplyWithAdvisories sends the notice about retained deletions to advisory.
++func ApplyWithAdvisories(dir string, warn, advisory io.Writer) {
+ 	st, err := load(dir)
+@@ -56,3 +61,3 @@ func Apply(dir string, warn io.Writer) {
+ 		if err == nil {
+-			err = applyMount(m, out, man, filepath.Base(dir), home, warn)
++			err = applyMount(m, out, man, filepath.Base(dir), home, warn, advisory)
+ 		}
+@@ -90,3 +95,3 @@ type applier struct {
+
+-func applyMount(m *mountState, out, manPath, cid, home string, warn io.Writer) error {
++func applyMount(m *mountState, out, manPath, cid, home string, warn, advisory io.Writer) error {
+ 	mb, err := os.ReadFile(manPath)
+@@ -153,3 +158,3 @@ func applyMount(m *mountState, out, manPath, cid, home string, warn io.Writer) e
+ 		if deleted > 0 {
+-			fmt.Fprintf(warn, "kido: mounts: %d paths deleted in the container's %s were kept in %s (copy mounts never delete host files)\n", deleted, m.Target, m.Source)
++			fmt.Fprintf(advisory, "kido: mounts: %d paths deleted in the container's %s were kept in %s (copy mounts never delete host files)\n", deleted, m.Target, m.Source)
+ 		}
+diff --git a/internal/runtime/runtime.go b/internal/runtime/runtime.go
+index 0867a19..586b389 100644
+--- a/internal/runtime/runtime.go
++++ b/internal/runtime/runtime.go
+@@ -30,4 +30,5 @@ var (
+ var (
+-	ErrNotFound   = errors.New("no such container")
+-	ErrNotRunning = errors.New("container is not running")
++	ErrNotFound           = errors.New("no such container")
++	ErrNotRunning         = errors.New("container is not running")
++	ErrIncompleteCopyBack = errors.New("the guest workspace was not fully copied back")
+ )
+@@ -356,2 +357,9 @@ func (r *Runtime) Inspect(ctx context.Context, ref string) (*engine.Container, e
+
++type copyBackWarnings struct{ warned bool }
++
++func (w *copyBackWarnings) Write(p []byte) (int, error) {
++	w.warned = true
++	return os.Stderr.Write(p)
++}
++
+ func (r *Runtime) Remove(ctx context.Context, ref string, force bool) error {
+@@ -369,2 +377,3 @@ func (r *Runtime) Remove(ctx context.Context, ref string, force bool) error {
+ 	}
++	var warnings copyBackWarnings
+ 	if info.State == engine.StateRunning {
+@@ -373,3 +382,3 @@ func (r *Runtime) Remove(ctx context.Context, ref string, force bool) error {
+ 		}
+-		mount.Collect(ctx, r.dir(info.ID), r.mountGuest(info.ID), os.Stderr)
++		mount.Collect(ctx, r.dir(info.ID), r.mountGuest(info.ID), &warnings)
+ 		if err := killQEMU(info); err != nil {
+@@ -377,3 +386,3 @@ func (r *Runtime) Remove(ctx context.Context, ref string, force bool) error {
+ 		}
+-		mount.Apply(r.dir(info.ID), os.Stderr)
++		mount.ApplyWithAdvisories(r.dir(info.ID), &warnings, os.Stderr)
+ 	}
+@@ -392,3 +401,9 @@ func (r *Runtime) Remove(ctx context.Context, ref string, force bool) error {
+ 	}
+-	return os.RemoveAll(tomb)
++	if err := os.RemoveAll(tomb); err != nil {
++		return err
++	}
++	if warnings.warned && os.Getenv("KIDO_REQUIRE_COPY_BACK") == "1" {
++		return ErrIncompleteCopyBack
++	}
++	return nil
+ }

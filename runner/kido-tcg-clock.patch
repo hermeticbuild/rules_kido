@@ -1,0 +1,30 @@
+Use instruction-counted virtual time with QEMU TCG. A host scheduler pause
+can otherwise advance the guest timer enough to trigger a Darwin kernel
+spinlock timeout. QEMU's instruction-counted mode uses single-threaded TCG.
+
+diff --git a/internal/runtime/kvm_topology.go b/internal/runtime/kvm_topology.go
+--- a/internal/runtime/kvm_topology.go
++++ b/internal/runtime/kvm_topology.go
+@@ -39,6 +39,11 @@ func KVMModeFromEnv() (string, error) {
+ func linuxQEMUAccelConfig(mode string) ([]string, time.Duration) {
+ 	if mode == KVMModeTCG {
+-		return []string{"-machine", "virt,gic-version=3", "-accel", "tcg,thread=multi", "-cpu", "max"}, tcgReadyTimeout
++		return []string{
++			"-machine", "virt,gic-version=3",
++			"-accel", "tcg,thread=single",
++			"-icount", "shift=3,sleep=off",
++			"-cpu", "max",
++		}, tcgReadyTimeout
+ 	}
+ 	return []string{"-machine", "virt,gic-version=host", "-accel", "kvm", "-cpu", "host"}, readyTimeout
+ }
+diff --git a/internal/runtime/kvm_topology_test.go b/internal/runtime/kvm_topology_test.go
+--- a/internal/runtime/kvm_topology_test.go
++++ b/internal/runtime/kvm_topology_test.go
+@@ -88,5 +88,5 @@ func TestLinuxQEMUAccelConfig(t *testing.T) {
+ 	tcgArgs, tcgTimeout := linuxQEMUAccelConfig(KVMModeTCG)
+-	wantTCG := []string{"-machine", "virt,gic-version=3", "-accel", "tcg,thread=multi", "-cpu", "max"}
++	wantTCG := []string{"-machine", "virt,gic-version=3", "-accel", "tcg,thread=single", "-icount", "shift=3,sleep=off", "-cpu", "max"}
+ 	if !slices.Equal(tcgArgs, wantTCG) || tcgTimeout != 120*time.Second {
+ 		t.Fatalf("TCG config = %v, %v; want %v, 120s", tcgArgs, tcgTimeout, wantTCG)
+ 	}
