@@ -12,8 +12,8 @@ _KIDO_ARTIFACT = "application/vnd.kido.image.v1"
 
 _RUNTIME_TAG = "runtime-v0.1.0"
 _RUNTIME_SHA256 = {
-    "amd64": "b4c423ebf36cb19cc6c775669fffa5d93fd3089753c8dba0b66b9c1456dcf465",
-    "arm64": "7cded04b46ae443b4c159d070fbe7eb16d7f2785a3cff7e004bd1f8f4909af11",
+    "amd64": "dea61d4724b63b69ceba524014f71f7400cbea4a2b0d61791b0578d5acbb8543",
+    "arm64": "67606d814adf8e2d6f4176256e90f37d59eebb4e275e9f576fb7027579d70755",
 }
 
 def _download(ctx, *, endpoint, output, sha256, token, accept = "application/octet-stream"):
