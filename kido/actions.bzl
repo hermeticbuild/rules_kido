@@ -16,11 +16,12 @@ def _resolve(ctx, *, exec_group = "default"):
     toolchains = ctx.toolchains if group == None else ctx.exec_groups[group].toolchains
     return struct(darwin = toolchains[RUNNER_TYPE].darwin, exec_group = group)
 
-def _add_path(_runner, args, file, format = "%s"):
+# buildifier: disable=unused-variable
+def _add_path(runner, args, file, format = "%s"):
     """Append an execroot-relative File argument with deferred path mapping.
 
     Args:
-        _runner: Handle returned by darwin_actions.resolve.
+        runner: Handle returned by darwin_actions.resolve.
         args: Args object receiving the argument.
         file: File or tree artifact. Include it in inputs or outputs of run.
         format: Format string, such as --output=%s.
