@@ -90,7 +90,10 @@ def declare_toolchains():
     _native(name = "darwin_arm64")
     _register("darwin_arm64", ["@platforms//os:osx", "@platforms//cpu:aarch64"])
 
-    _qemu(name = "qemu")
+    _qemu(
+        name = "qemu",
+        target_compatible_with = ["kido_qemu"],
+    )
     for arch, cpu in [("amd64", "x86_64"), ("arm64", "aarch64")]:
         name = "linux_" + arch
         _linux(
@@ -101,5 +104,6 @@ def declare_toolchains():
             launcher = "@kido_runtime_linux_{}//:kido-runner".format(arch),
             image = "@kido_guest//:index.json",
             image_files = "@kido_guest//:image",
+            tags = ["manual"],
         )
         _register(name, ["@platforms//os:linux", "@platforms//cpu:" + cpu])
