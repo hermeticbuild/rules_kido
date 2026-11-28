@@ -1,0 +1,111 @@
+load("@bazel_lib//lib:transitions.bzl", "platform_transition_filegroup")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_kido//kido:darwin_binary.bzl", "darwin_binary")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load(":generator.bzl", "darwin_generator")
+
+platform(
+    name = "rbe_linux_amd64",
+    constraint_values = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    exec_properties = {
+        "Arch": "amd64",
+        "EstimatedCPU": "2",
+        "EstimatedFreeDiskBytes": "4GB",
+        "EstimatedMemory": "3GB",
+        "OSFamily": "Linux",
+        "container-image": "docker://ubuntu:22.04",
+    },
+)
+
+platform(
+    name = "rbe_linux_arm64",
+    constraint_values = [
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+    exec_properties = {
+        "Arch": "arm64",
+        "EstimatedCPU": "2",
+        "EstimatedFreeDiskBytes": "4GB",
+        "EstimatedMemory": "3GB",
+        "OSFamily": "Linux",
+        "container-image": "docker://ubuntu:22.04",
+    },
+)
+
+DARWIN_PLATFORM = "@llvm//platforms:macos_aarch64"
+
+cc_binary(
+    name = "fixture",
+    srcs = ["fixture.c"],
+    data = ["payload_input.txt"],
+    tags = ["manual"],
+    target_compatible_with = [
+        "@platforms//cpu:aarch64",
+        "@platforms//os:macos",
+    ],
+)
+
+platform_transition_filegroup(
+    name = "darwin_fixture",
+    srcs = ["fixture"],
+    target_platform = DARWIN_PLATFORM,
+)
+
+darwin_binary(
+    name = "source_wrapper",
+    binary = "fixture",
+    data = ["wrapper_input.txt"],
+)
+
+darwin_generator(
+    name = "source_result",
+    binary = "darwin_fixture",
+    input = "action input\n",
+)
+
+ESBUILD = "@esbuild_darwin_arm64//:bin/esbuild"
+
+darwin_binary(
+    name = "prebuilt_wrapper",
+    binary = ESBUILD,
+    data = ["entry.js"],
+)
+
+darwin_generator(
+    name = "prebuilt_result",
+    binary = ESBUILD,
+    esbuild = True,
+    input = "export const result = 6 * 7;\n",
+)
+
+sh_test(
+    name = "source_test",
+    size = "medium",
+    srcs = ["verify.sh"],
+    args = [
+        "source",
+        "$(rootpath :source_wrapper)",
+    ],
+    data = [
+        "source_result",
+        "source_wrapper",
+    ],
+)
+
+sh_test(
+    name = "prebuilt_test",
+    size = "medium",
+    srcs = ["verify.sh"],
+    args = [
+        "prebuilt",
+        "$(rootpath :prebuilt_wrapper)",
+    ],
+    data = [
+        "prebuilt_result",
+        "prebuilt_wrapper",
+    ],
+)

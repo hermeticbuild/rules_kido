@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  consumer:
+    name: Consumer / ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Linux amd64
+            runner: ubuntu-24.04
+            local_config: linux_amd64
+            remote_config: rbe_amd64
+          - platform: Linux arm64
+            runner: ubuntu-24.04-arm
+            local_config: linux_arm64
+            remote_config: rbe_arm64
+          - platform: macOS arm64
+            runner: macos-26
+            local_config: macos_arm64
+    defaults:
+      run:
+        shell: bash
+        working-directory: e2e/consumer
+    env:
+      TRUSTED_BUILD: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: bazel-contrib/setup-bazel@104e3eea9447cdaa4b00d0fb46191a3985d26ab3 # 0.19.1
+        with:
+          bazelisk-version: '1.30.0'
+      - name: Test on BuildBuddy
+        if: matrix.remote_config && env.TRUSTED_BUILD == 'true'
+        env:
+          BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
+          BAZEL_CONFIG: ${{ matrix.remote_config }}
+        run: |
+          : "${BUILDBUDDY_API_KEY:?BuildBuddy API key is required for the remote lane}"
+          umask 077
+          rc="$RUNNER_TEMP/buildbuddy.bazelrc"
+          printf 'common --remote_header=x-buildbuddy-api-key=%s\ncommon --bes_header=x-buildbuddy-api-key=%s\n' \
+            "$BUILDBUDDY_API_KEY" "$BUILDBUDDY_API_KEY" > "$rc"
+          bazel --bazelrc="$rc" test --config="$BAZEL_CONFIG" --test_output=all //...
+      - name: Test on the hosted runner
+        if: ${{ !matrix.remote_config || env.TRUSTED_BUILD != 'true' }}
+        env:
+          BAZEL_CONFIG: ${{ matrix.local_config }}
+        run: bazel test --config="$BAZEL_CONFIG" --test_output=all //...
