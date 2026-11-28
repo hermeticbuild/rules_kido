@@ -10,10 +10,10 @@ _OCI_INDEX = "application/vnd.oci.image.index.v1+json"
 _OCI_MANIFEST = "application/vnd.oci.image.manifest.v1+json"
 _KIDO_ARTIFACT = "application/vnd.kido.image.v1"
 
-_RUNTIME_TAG = "runtime-v0.1.0"
+_RUNTIME_TAG = "runtime-v0.1.1"
 _RUNTIME_SHA256 = {
-    "amd64": "d699852eac79b4087a514a6591b1d9defcb24f3801bdc00bf61a757ff97e4893",
-    "arm64": "3566db9dedd2c2a16d5675c82fc28808f53605124a8e7707933f22cd66da3221",
+    "amd64": "26e31e37cab9696328788afa4a73e5b7d3892055ffbb4d849bc8f706dfc09af6",
+    "arm64": "d5fd035d77487ace4e1a99776928f79373a5e3db2d987379b4068935b24d4ef7",
 }
 
 def _download(ctx, *, endpoint, output, sha256, token, accept = "application/octet-stream"):
