@@ -12,8 +12,9 @@ produces build outputs.
 
 Bazel fetches a pinned Kido runtime, QEMU distribution, and Darwin guest for
 Linux execution. Linux workers can use software emulation without `/dev/kvm`.
-The guest provides a subset of macOS user space, so Linux execution requires
-the tool's libraries and services to be available in that guest.
+The Linux guest has one virtual CPU and an instruction-counted virtual clock.
+It provides a subset of macOS user space, so Linux execution requires the
+tool's libraries and services to be available in that guest.
 
 ## Install
 
