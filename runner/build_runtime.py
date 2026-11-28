@@ -25,6 +25,7 @@ KIDO_PATCHES = (
     RUNNER / "kido-tcg-clock.patch",
     RUNNER / "kido-copy-back.patch",
     RUNNER / "kido-reported-capacity.patch",
+    RUNNER / "kido-disk-scan.patch",
 )
 
 

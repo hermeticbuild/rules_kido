@@ -1,0 +1,95 @@
+Retry the read-only mount disk scan once after a guest bus error.
+Retain guest process status at the helper boundary. The recovery never
+restarts a VM, mount write, or user command.
+
+diff --git a/internal/mount/guest.go b/internal/mount/guest.go
+index f4cbd29..8d1d642 100644
+--- a/internal/mount/guest.go
++++ b/internal/mount/guest.go
+@@ -129,3 +129,11 @@ var diskRE = regexp.MustCompile(`^/dev/disk[0-9]+$`)
+ func findDisks(ctx context.Context, g Guest, token string) (map[string]string, error) {
+-	out, err := g(ctx, []string{"/bin/sh", "-c", scanScript})
++	args := []string{"/bin/sh", "-c", scanScript}
++	out, err := g(ctx, args)
++	// The scan only reads disk headers, so it is safe to retry if its shell
++	// hit a bus error. Darwin SIGBUS is 10, regardless of the host OS.
++	const guestBusError = 128 + 10
++	var exit interface{ ExitCode() int }
++	if ctx.Err() == nil && errors.As(err, &exit) && exit.ExitCode() == guestBusError {
++		out, err = g(ctx, args)
++	}
+ 	if err != nil {
+diff --git a/internal/mount/guest_test.go b/internal/mount/guest_test.go
+new file mode 100644
+index 0000000..4f922c4
+--- /dev/null
++++ b/internal/mount/guest_test.go
+@@ -0,0 +1,48 @@
++package mount
++
++import (
++	"context"
++	"fmt"
++	"testing"
++)
++
++type diskScanStatus int
++
++func (s diskScanStatus) Error() string { return fmt.Sprintf("exit status %d", s) }
++func (s diskScanStatus) ExitCode() int { return int(s) }
++
++func TestFindDisksRecoversFromGuestBusError(t *testing.T) {
++	attempts := 0
++	disks, err := findDisks(t.Context(), func(context.Context, []string) ([]byte, error) {
++		attempts++
++		if attempts == 1 {
++			return []byte("/dev/disk2 KIDOMOUNT1 boot in 0\n"), diskScanStatus(138)
++		}
++		return []byte("/dev/disk4 KIDOMOUNT1 boot in 0\n"), nil
++	}, "boot")
++	if err != nil || disks["in 0"] != "/dev/disk4" {
++		t.Fatalf("disks = %v, %v; want in 0 mapped to /dev/disk4", disks, err)
++	}
++}
++
++func TestFindDisksBoundsGuestBusErrorRetry(t *testing.T) {
++	attempts := 0
++	_, err := findDisks(t.Context(), func(context.Context, []string) ([]byte, error) {
++		attempts++
++		return nil, diskScanStatus(138)
++	}, "boot")
++	if err == nil || err.Error() != "list disks: exit status 138" || attempts != 2 {
++		t.Fatalf("disk scan returned %v after %d attempts; want guest bus error after two attempts", err, attempts)
++	}
++}
++
++func TestFindDisksReturnsOtherGuestFailuresImmediately(t *testing.T) {
++	attempts := 0
++	_, err := findDisks(t.Context(), func(context.Context, []string) ([]byte, error) {
++		attempts++
++		return nil, diskScanStatus(37)
++	}, "boot")
++	if err == nil || err.Error() != "list disks: exit status 37" || attempts != 1 {
++		t.Fatalf("disk scan returned %v after %d attempts; want exit 37 after one attempt", err, attempts)
++	}
++}
+diff --git a/internal/runtime/copy.go b/internal/runtime/copy.go
+index 3f0026c..3f53fb6 100644
+--- a/internal/runtime/copy.go
++++ b/internal/runtime/copy.go
+@@ -34,2 +34,10 @@ func SafeEntryName(name string) bool {
+
++type guestExitError struct {
++	status  int
++	message string
++}
++
++func (e *guestExitError) Error() string { return e.message }
++func (e *guestExitError) ExitCode() int { return e.status }
++
+ func (r *Runtime) guestRun(ctx context.Context, ref string, args []string, stdin io.Reader, stdout io.Writer) error {
+@@ -45,3 +53,3 @@ func (r *Runtime) guestRun(ctx context.Context, ref string, args []string, stdin
+ 		}
+-		return fmt.Errorf("%s: %s", args[0], msg)
++		return &guestExitError{status: status, message: fmt.Sprintf("%s: %s", args[0], msg)}
+ 	}
