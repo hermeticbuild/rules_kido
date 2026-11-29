@@ -1,26 +1,29 @@
 # Kido runtime assets
 
-Build from the standalone Bazel module in `release/`.
+Build and test from the repository root.
 
 ```sh
-cd release
-bazel test //:runtime_tests
-bazel build //:runtime_release
+bazel test //runner:runner_test
+bazel test //release:runtime_tests
+bazel build //release:runtime_release
 ```
 
 Bazel fetches the pinned Go SDK and Kido source archive, applies the patches in
 this directory, and cross-compiles the Kido CLI and `kido-runner` for Linux amd64
 and arm64. The two `kido-runtime-linux-*.tar.gz` archives and `SHA256SUMS` are in
-`release/bazel-bin/`. Each archive contains both executables, license notices,
+`bazel-bin/release/`. Each archive contains both executables, license notices,
 source references, and the applied patches. Bazel supplies QEMU and the guest
-image separately. The standalone module owns the release build dependencies.
+image separately. The Go SDK and packaging tools are development dependencies
+of the root module. Consumers use the pinned runtime archives and can query
+`@rules_kido//kido/...` and `@rules_kido//platforms/...`. Load the source-build
+packages `//runner` and `//release` from the root checkout.
 
-When updating the Kido pin, update the CLI version in `release/kido-build.patch`
-and refresh the license inventory in `release/runtime_metadata.bzl` alongside
-the new upstream dependencies.
+When updating the Kido pin in `MODULE.bazel`, update the CLI version in
+`release/kido-build.patch` and refresh the license inventory in
+`release/runtime_metadata.bzl` alongside the new upstream dependencies.
 
 For workers that run builds as root or report overlay filesystem blocks,
-`bazel test --config=runtime_regressions //:runtime_tests` runs the runner and
+`bazel test --config=runtime_regressions //release:runtime_tests` runs the runner and
 Kido patch regressions. CI runs the full package suites on a hosted Linux
 runner.
 

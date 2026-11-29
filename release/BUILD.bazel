@@ -1,28 +1,7 @@
-load("@rules_go//go:def.bzl", "go_binary", "go_cross_binary", "go_library", "go_test")
+load("@rules_go//go:def.bzl", "go_cross_binary")
 load(":runtime_archive.bzl", "runtime_release")
 
-go_library(
-    name = "runner_lib",
-    srcs = ["@rules_kido_source//runner:sources"],
-    importpath = "github.com/hermeticbuild/rules_kido/runner",
-)
-
-go_binary(
-    name = "kido_runner",
-    embed = ["runner_lib"],
-    gc_linkopts = [
-        "-s",
-        "-w",
-    ],
-    pure = "on",
-)
-
-go_test(
-    name = "runner_test",
-    srcs = ["@rules_kido_source//runner:test_sources"],
-    embed = ["runner_lib"],
-    pure = "on",
-)
+exports_files(["kido-build.patch"])
 
 platform(
     name = "linux_amd64",
@@ -43,13 +22,13 @@ platform(
 go_cross_binary(
     name = "kido_runner_amd64",
     platform = "linux_amd64",
-    target = "kido_runner",
+    target = "//runner:kido_runner",
 )
 
 go_cross_binary(
     name = "kido_runner_arm64",
     platform = "linux_arm64",
-    target = "kido_runner",
+    target = "//runner:kido_runner",
 )
 
 go_cross_binary(
@@ -76,7 +55,7 @@ runtime_release(
 test_suite(
     name = "runtime_tests",
     tests = [
-        "runner_test",
+        "//runner:runner_test",
         "@com_github_kido_sh_kido//internal/mount:mount_test",
         "@com_github_kido_sh_kido//internal/runtime:runtime_test",
     ],

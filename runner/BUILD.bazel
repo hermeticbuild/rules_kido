@@ -1,16 +1,32 @@
-filegroup(
-    name = "sources",
-    srcs = glob(
-        ["*.go"],
-        exclude = ["*_test.go"],
-    ),
-    visibility = ["//visibility:public"],
-)
-
-filegroup(
-    name = "test_sources",
-    srcs = glob(["*_test.go"]),
-    visibility = ["//visibility:public"],
-)
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
 
 exports_files(glob(["kido-*.patch"]))
+
+go_library(
+    name = "runner_lib",
+    srcs = [
+        "main.go",
+        "runtime.go",
+        "workspace.go",
+    ],
+    importpath = "github.com/hermeticbuild/rules_kido/runner",
+)
+
+go_binary(
+    name = "kido_runner",
+    embed = ["runner_lib"],
+    gc_linkopts = [
+        "-s",
+        "-w",
+    ],
+    pure = "on",
+    visibility = ["//release:__pkg__"],
+)
+
+go_test(
+    name = "runner_test",
+    srcs = ["workspace_test.go"],
+    embed = ["runner_lib"],
+    pure = "on",
+    visibility = ["//release:__pkg__"],
+)
