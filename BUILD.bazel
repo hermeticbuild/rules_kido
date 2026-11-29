@@ -1,1 +1,3 @@
 # rules_kido
+
+exports_files(["LICENSE"])

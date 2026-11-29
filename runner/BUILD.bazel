@@ -1,0 +1,22 @@
+filegroup(
+    name = "sources",
+    srcs = glob(
+        ["*.go"],
+        exclude = ["*_test.go"],
+    ),
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "test_sources",
+    srcs = glob(["*_test.go"]),
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "patches",
+    srcs = glob(["kido-*.patch"]),
+    visibility = ["//visibility:public"],
+)
+
+exports_files(glob(["kido-*.patch"]))
