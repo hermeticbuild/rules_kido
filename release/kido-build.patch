@@ -1,0 +1,22 @@
+Add release settings and include the disk scan regression added after Gazelle runs.
+
+diff --git a/cmd/kido/BUILD.bazel b/cmd/kido/BUILD.bazel
+--- a/cmd/kido/BUILD.bazel
++++ b/cmd/kido/BUILD.bazel
+@@ -65,4 +65,7 @@ go_binary(
+     name = "kido",
+     embed = [":kido_lib"],
++    gc_linkopts = ["-s", "-w"],
++    pure = "on",
+     visibility = ["//visibility:public"],
++    x_defs = {"main.version": "0.6.0"},
+ )
+diff --git a/internal/mount/BUILD.bazel b/internal/mount/BUILD.bazel
+--- a/internal/mount/BUILD.bazel
++++ b/internal/mount/BUILD.bazel
+@@ -23,4 +23,5 @@ alias(
+ go_test(
+     name = "mount_test",
+     srcs = [
++        "guest_test.go",
+         "live_test.go",

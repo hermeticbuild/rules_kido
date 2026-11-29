@@ -1,13 +1,23 @@
 # Kido runtime assets
 
-Run `python3 runner/build_runtime.py /tmp/kido-dist` from a checkout of this
-repository. The script requires Git, Python 3.12 or newer, and a Go installation
-that can select Go 1.26.3. It verifies the upstream Kido source archive by
-SHA-256, applies the patches in this directory, then cross-compiles the Kido CLI
-and `kido-runner` for Linux amd64 and arm64.
-It writes one tarball per architecture and a `SHA256SUMS` file into the output
-directory. Each archive contains `kido`, `kido-runner`, license notices, and
-source references. Bazel supplies QEMU and the guest image separately.
+Build from the standalone Bazel module in `release/`.
+
+```sh
+cd release
+bazel test //:runtime_tests
+bazel build //:runtime_release
+```
+
+Bazel fetches the pinned Go SDK and Kido source archive, applies the patches in
+this directory, and cross-compiles the Kido CLI and `kido-runner` for Linux amd64
+and arm64. The two `kido-runtime-linux-*.tar.gz` archives and `SHA256SUMS` are in
+`release/bazel-bin/`. Each archive contains both executables, license notices,
+source references, and the applied patches. Bazel supplies QEMU and the guest
+image separately. The standalone module owns the release build dependencies.
+
+When updating the Kido pin, update the CLI version in `release/kido-build.patch`
+and refresh the license inventory in `release/runtime_metadata.bzl` alongside
+the new upstream dependencies.
 
 Publish runtime archives under their own immutable `runtime-vX.Y.Z` tag. Update
 the runtime tag and archive digests in `kido/private/repositories.bzl` before

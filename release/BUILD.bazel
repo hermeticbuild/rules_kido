@@ -1,0 +1,87 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_cross_binary", "go_library", "go_test")
+load(":runtime_archive.bzl", "runtime_release")
+
+go_library(
+    name = "runner_lib",
+    srcs = ["@rules_kido_source//runner:sources"],
+    importpath = "github.com/hermeticbuild/rules_kido/runner",
+)
+
+go_binary(
+    name = "kido_runner",
+    embed = ["runner_lib"],
+    gc_linkopts = [
+        "-s",
+        "-w",
+    ],
+    pure = "on",
+)
+
+go_test(
+    name = "runner_test",
+    srcs = ["@rules_kido_source//runner:test_sources"],
+    embed = ["runner_lib"],
+    pure = "on",
+)
+
+platform(
+    name = "linux_amd64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+)
+
+platform(
+    name = "linux_arm64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+)
+
+go_cross_binary(
+    name = "kido_runner_amd64",
+    platform = "linux_amd64",
+    target = "kido_runner",
+)
+
+go_cross_binary(
+    name = "kido_runner_arm64",
+    platform = "linux_arm64",
+    target = "kido_runner",
+)
+
+go_cross_binary(
+    name = "kido_amd64",
+    platform = "linux_amd64",
+    target = "@com_github_kido_sh_kido//cmd/kido",
+)
+
+go_cross_binary(
+    name = "kido_arm64",
+    platform = "linux_arm64",
+    target = "@com_github_kido_sh_kido//cmd/kido",
+)
+
+runtime_release(
+    name = "runtime_release",
+    kido_amd64 = "kido_amd64",
+    kido_arm64 = "kido_arm64",
+    metadata = "@runtime_metadata//:files",
+    patches = [
+        "kido-build.patch",
+        "@rules_kido_source//runner:patches",
+    ],
+    runner_amd64 = "kido_runner_amd64",
+    runner_arm64 = "kido_runner_arm64",
+)
+
+test_suite(
+    name = "runtime_tests",
+    tests = [
+        "runner_test",
+        "@com_github_kido_sh_kido//internal/mount:mount_test",
+        "@com_github_kido_sh_kido//internal/runtime:runtime_test",
+    ],
+)
