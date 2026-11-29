@@ -45,6 +45,10 @@ def _runtime_metadata_impl(rctx):
                 fail("Missing notice {} from {}".format(name, component))
             rctx.symlink(source, "licenses/{}/{}".format(component, name.removeprefix("src/")))
 
+    for patch in rctx.attr.patches:
+        source = rctx.path(patch)
+        rctx.symlink(source, "sources/" + source.basename)
+
     rctx.file("SOURCE.txt", """\
 rules_kido runner and Bazel release sources are in the source archive for this release.
 Kido {kido_version} source: {kido_url}
@@ -61,7 +65,7 @@ Kido module versions and checksums are in licenses/kido/go.mod and go.sum.
     rctx.file("BUILD.bazel", """\
 filegroup(
     name = "files",
-    srcs = ["SOURCE.txt"] + glob(["licenses/**"]),
+    srcs = ["SOURCE.txt"] + glob(["licenses/**", "sources/**"]),
     visibility = ["//visibility:public"],
 )
 """)
@@ -74,6 +78,7 @@ runtime_metadata = repository_rule(
         "kido_sha256": attr.string(mandatory = True),
         "kido_url": attr.string(mandatory = True),
         "kido_version": attr.string(mandatory = True),
+        "patches": attr.label_list(allow_files = [".patch"], mandatory = True),
         "roots": attr.label_keyed_string_dict(mandatory = True),
     },
 )

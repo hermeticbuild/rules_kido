@@ -13,10 +13,4 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
-filegroup(
-    name = "patches",
-    srcs = glob(["kido-*.patch"]),
-    visibility = ["//visibility:public"],
-)
-
 exports_files(glob(["kido-*.patch"]))

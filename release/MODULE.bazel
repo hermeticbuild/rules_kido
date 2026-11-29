@@ -48,6 +48,7 @@ KIDO_PATCHES = [
     "@rules_kido_source//runner:kido-copy-back.patch",
     "@rules_kido_source//runner:kido-reported-capacity.patch",
     "@rules_kido_source//runner:kido-disk-scan.patch",
+    "//:kido-build.patch",
 ]
 
 go_deps = use_extension("@gazelle//:extensions.bzl", "go_deps")
@@ -58,7 +59,7 @@ go_deps.module(
 )
 go_deps.archive_override(
     patch_strip = 1,
-    patches = KIDO_PATCHES + ["//:kido-build.patch"],
+    patches = KIDO_PATCHES,
     path = "github.com/kido-sh/kido",
     sha256 = KIDO_SHA256,
     strip_prefix = "kido-" + KIDO_COMMIT,
@@ -81,6 +82,7 @@ runtime_metadata(
     kido_sha256 = KIDO_SHA256,
     kido_url = KIDO_URL,
     kido_version = KIDO_VERSION,
+    patches = KIDO_PATCHES,
     roots = {
         "@com_github_creack_pty//:go.mod": "github.com/creack/pty",
         "@com_github_klauspost_compress//:go.mod": "github.com/klauspost/compress",
