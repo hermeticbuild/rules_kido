@@ -1,9 +1,11 @@
 load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
+load("@bazel_lib//lib:run_binary.bzl", "run_binary")
 load("@bazel_lib//lib:transitions.bzl", "platform_transition_filegroup")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_kido//kido:darwin_binary.bzl", "darwin_binary")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load(":generator.bzl", "darwin_generator", "runfiles_aliases")
+load(":legacy_qemu.bzl", "legacy_x86_vm_inputs")
 
 platform(
     name = "rbe_linux_amd64",
@@ -120,4 +122,58 @@ sh_test(
         "prebuilt_result",
         "prebuilt_wrapper",
     ],
+)
+
+# This legacy registration also matches Linux arm64 and Kido's Linux
+# selection. The x86 guest architecture is independent of the worker CPU.
+config_setting(
+    name = "legacy_linux",
+    constraint_values = ["@platforms//os:linux"],
+)
+
+run_binary(
+    name = "x86_boot_object",
+    srcs = ["x86_boot.S"],
+    outs = ["x86_boot.o"],
+    args = [
+        "--target=x86_64-unknown-none-elf",
+        "-c",
+        "$(location x86_boot.S)",
+        "-o",
+        "$@",
+    ],
+    tags = ["manual"],
+    tool = "@llvm//tools:clang",
+)
+
+run_binary(
+    name = "x86_boot_image",
+    srcs = ["x86_boot.o"],
+    outs = ["x86_boot.img"],
+    args = [
+        "-O",
+        "binary",
+        "--only-section=.text",
+        "$(location x86_boot.o)",
+        "$@",
+    ],
+    tags = ["manual"],
+    tool = "@llvm//tools:llvm-objcopy",
+)
+
+legacy_x86_vm_inputs(
+    name = "legacy_x86_inputs",
+    testonly = True,
+    boot = "x86_boot_image",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+)
+
+sh_test(
+    name = "legacy_x86_vm_test",
+    size = "small",
+    srcs = ["verify_x86.sh"],
+    data = ["legacy_x86_inputs"],
+    exec_compatible_with = ["@platforms//os:linux"],
+    target_compatible_with = ["@platforms//os:linux"],
 )
