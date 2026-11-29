@@ -1,6 +1,9 @@
 common --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
 common --repo_env=BAZEL_NO_APPLE_CPP_TOOLCHAIN=1
 common --incompatible_strict_action_env
+# Fall back to the submitted rules_qemu 0.4.0 entry while BCR PR #12113 is in review.
+common --registry=https://bcr.bazel.build
+common --registry=https://raw.githubusercontent.com/hermeticbuild/bazel-central-registry/856033afb2b6e82814c29fa3e25ffb42646c833a
 test --test_output=errors
 
 test:linux_amd64 --test_env=KIDO_TEST_HOST=Linux-x86_64
