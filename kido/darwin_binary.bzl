@@ -3,16 +3,7 @@
 load("//kido/private:darwin_binary.bzl", _darwin_binary = "darwin_binary")
 load("//kido/private:payload.bzl", "darwin_payload")
 
-def darwin_binary(name, binary, target_platform = None, data = [], **kwargs):
-    """Runs a Darwin/arm64 program via bazel run or as an executable tool.
-
-    Args:
-        name: Name of the wrapped executable.
-        binary: A prebuilt Mach-O file or a source-built executable target.
-        target_platform: Darwin/arm64 platform used to build the payload.
-        data: Additional runtime files included with the payload's runfiles.
-        **kwargs: Common Bazel rule attributes.
-    """
+def _darwin_binary_impl(name, visibility, binary, target_platform, data, **kwargs):
     payload = name + ".__kido_payload"
     darwin_payload(
         name = payload,
@@ -29,5 +20,13 @@ def darwin_binary(name, binary, target_platform = None, data = [], **kwargs):
         data = data,
         target_platform = target_platform,
         payload_manifest = payload,
+        visibility = visibility,
         **kwargs
     )
+
+darwin_binary = macro(
+    inherit_attrs = _darwin_binary,
+    attrs = {"payload_manifest": None},
+    implementation = _darwin_binary_impl,
+    doc = "Runs a Darwin/arm64 program via bazel run or as an executable tool.",
+)

@@ -4,6 +4,7 @@ load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_kido//kido:darwin_binary.bzl", "darwin_binary")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load(":generator.bzl", "darwin_generator", "runfiles_aliases")
+load(":wrapper.bzl", "inherited_darwin_binary")
 
 platform(
     name = "rbe_linux_amd64",
@@ -56,9 +57,9 @@ platform_transition_filegroup(
     target_platform = DARWIN_PLATFORM,
 )
 
-darwin_binary(
+inherited_darwin_binary(
     name = "source_wrapper",
-    binary = "fixture",
+    binary = select({"//conditions:default": "fixture"}),
     data = ["runfiles_aliases"],
 )
 
