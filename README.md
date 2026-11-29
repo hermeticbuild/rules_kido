@@ -18,8 +18,8 @@ tool's libraries and services to be available in that guest.
 
 ## Install
 
-Use Bazel 8.5 or later with Bzlmod. Add `bazel_dep(name = "rules_kido", version = "0.1.0")`
-and the pinned `archive_override` from the [release](https://github.com/hermeticbuild/rules_kido/releases/tag/v0.1.0)
+Use Bazel 8.5 or later with Bzlmod. Add `bazel_dep(name = "rules_kido", version = "0.1.1")`
+and the pinned `archive_override` from the [release](https://github.com/hermeticbuild/rules_kido/releases/tag/v0.1.1)
 to your `MODULE.bazel`. The module registers its execution toolchains for you.
 
 ## Run an executable
