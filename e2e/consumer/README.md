@@ -12,6 +12,10 @@ through Bzlmod.
 - `prebuilt_test` uses the upstream [esbuild 0.25.12 macOS arm64 npm package](https://www.npmjs.com/package/@esbuild/darwin-arm64/v/0.25.12).
   Bazel verifies the archive digest. Both the executable wrapper and the
   generate action run its `bin/esbuild` and produce the expected JavaScript.
+- The Linux-only `legacy_x86_vm_test` resolves an ordinary QEMU system
+  toolchain from the consumer's broad Linux registration. It checks the x86-64
+  target through QMP and boots a freestanding BIOS sector that writes an
+  execution marker. Linux lanes run it alongside both Darwin tests.
 
 To run the full matrix on BuildBuddy, use a private Bazel rc containing your
 BuildBuddy headers and any instance settings:
@@ -20,6 +24,10 @@ BuildBuddy headers and any instance settings:
 bazel --bazelrc=/path/to/private-buildbuddy.bazelrc test --config=rbe_amd64 //...
 bazel --bazelrc=/path/to/private-buildbuddy.bazelrc test --config=rbe_arm64 //...
 ```
+
+To check that a consumer's explicit guest setting coexists with Kido's Darwin
+guest, repeat either Linux lane with
+`--@rules_qemu//qemu:system_target=x86_64-softmmu`.
 
 Each remote lane checks the test executor architecture and requires remote
 execution. CI uses BuildBuddy for trusted Linux jobs and GitHub-hosted runners
