@@ -33,6 +33,12 @@ type output struct {
 	Directory bool   `json:"directory"`
 }
 
+type payloadRunfiles struct {
+	Manifest    string `json:"manifest"`
+	Marker      string `json:"marker"`
+	RepoMapping string `json:"repo_mapping"`
+}
+
 type spec struct {
 	Tool                 string            `json:"tool"`
 	Cwd                  string            `json:"cwd"`
@@ -44,6 +50,7 @@ type spec struct {
 	ToolRunfilesDir      string            `json:"tool_runfiles_dir"`
 	ToolRunfilesManifest string            `json:"tool_runfiles_manifest"`
 	Runfiles             bool              `json:"runfiles"`
+	PayloadRunfiles      *payloadRunfiles  `json:"payload_runfiles"`
 	Kido                 string            `json:"kido"`
 	QEMU                 string            `json:"qemu"`
 	QEMUImg              string            `json:"qemu_img"`
@@ -180,6 +187,9 @@ func validate(s spec) error {
 	}
 	if s.Kido == "" || s.QEMU == "" || s.QEMUImg == "" || s.Image == "" || s.ImageRef == "" || strings.HasPrefix(s.ImageRef, "-") {
 		return errors.New("spec requires kido, qemu, qemu_img, image and image_ref")
+	}
+	if s.PayloadRunfiles != nil && (!s.Runfiles || s.PayloadRunfiles.Manifest == "") {
+		return errors.New("payload runfiles require runfiles mode and a manifest")
 	}
 	for _, in := range s.Inputs {
 		if !stagePath(in.Dest) {

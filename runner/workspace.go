@@ -88,6 +88,11 @@ func readManifest(filename string) (map[string]string, error) {
 }
 
 func stageWorkspace(ctx context.Context, stage *os.Root, resolve resolver, s spec) (map[string]string, error) {
+	if s.PayloadRunfiles != nil {
+		if err := stagePayloadRunfiles(ctx, stage, resolve, *s.PayloadRunfiles); err != nil {
+			return nil, fmt.Errorf("staging payload runfiles: %w", err)
+		}
+	}
 	for _, in := range s.Inputs {
 		if err := addInput(ctx, stage, resolve, in); err != nil {
 			return nil, fmt.Errorf("staging %q at %q: %w", in.Src, in.Dest, err)
@@ -116,7 +121,7 @@ func stageWorkspace(ctx context.Context, stage *os.Root, resolve resolver, s spe
 		}
 	}
 	if s.Runfiles {
-		if _, err := stage.Lstat("_repo_mapping"); errors.Is(err, os.ErrNotExist) {
+		if _, err := stage.Lstat("_repo_mapping"); s.PayloadRunfiles == nil && errors.Is(err, os.ErrNotExist) {
 			if mapping, err := resolve("_repo_mapping"); err == nil {
 				if err := copyInput(ctx, mapping, stage, "_repo_mapping"); err != nil {
 					return nil, err
@@ -127,28 +132,19 @@ func stageWorkspace(ctx context.Context, stage *os.Root, resolve resolver, s spe
 	}
 	if s.ToolRunfilesDir != "" || s.ToolRunfilesManifest != "" {
 		dir := s.Tool + ".runfiles"
-		if err := stageToolRunfiles(ctx, stage, resolve, s, dir); err != nil {
+		staged, err := stageToolRunfiles(ctx, stage, resolve, s, dir)
+		if err != nil {
 			return nil, fmt.Errorf("staging tool runfiles: %w", err)
 		}
-		env["RUNFILES_DIR"] = path.Join(guestRoot, dir)
+		if staged {
+			env["RUNFILES_DIR"] = path.Join(guestRoot, dir)
+		}
 	}
 	return env, nil
 }
 
-func stageToolRunfiles(ctx context.Context, stage *os.Root, resolve resolver, s spec, dest string) error {
-	if s.ToolRunfilesDir != "" {
-		src, err := resolve(s.ToolRunfilesDir)
-		if err == nil {
-			src, err = filepath.EvalSymlinks(src)
-		}
-		if err == nil {
-			return copyRunfiles(ctx, src, stage, dest)
-		}
-		if !errors.Is(err, os.ErrNotExist) || s.ToolRunfilesManifest == "" {
-			return err
-		}
-	}
-	manifest, err := resolve(s.ToolRunfilesManifest)
+func stagePayloadRunfiles(ctx context.Context, stage *os.Root, resolve resolver, files payloadRunfiles) error {
+	manifest, err := resolve(files.Manifest)
 	if err != nil {
 		return err
 	}
@@ -156,15 +152,59 @@ func stageToolRunfiles(ctx context.Context, stage *os.Root, resolve resolver, s 
 	if err != nil {
 		return err
 	}
+	for key, src := range entries {
+		if key == files.Marker || key == "_repo_mapping" && files.RepoMapping != "" {
+			continue
+		}
+		// The manifest's absolute host paths may refer to the build
+		// machine. Resolve the same keys in the wrapper's actual runfiles.
+		if src != "" {
+			src = key
+		}
+		if err := addInput(ctx, stage, resolve, input{Src: src, Dest: key}); err != nil {
+			return fmt.Errorf("staging runfile %q: %w", key, err)
+		}
+	}
+	if files.RepoMapping != "" {
+		return addInput(ctx, stage, resolve, input{Src: files.RepoMapping, Dest: "_repo_mapping"})
+	}
+	return nil
+}
+
+func stageToolRunfiles(ctx context.Context, stage *os.Root, resolve resolver, s spec, dest string) (bool, error) {
+	if s.ToolRunfilesDir != "" {
+		src, err := resolve(s.ToolRunfilesDir)
+		if err == nil {
+			src, err = filepath.EvalSymlinks(src)
+		}
+		if err == nil {
+			return true, copyRunfiles(ctx, src, stage, dest)
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return false, err
+		}
+		if s.ToolRunfilesManifest == "" {
+			// A FilesToRunProvider can hold a file with no runfiles.
+			return false, nil
+		}
+	}
+	manifest, err := resolve(s.ToolRunfilesManifest)
+	if err != nil {
+		return false, err
+	}
+	entries, err := readManifest(manifest)
+	if err != nil {
+		return false, err
+	}
 	if err := stage.MkdirAll(dest, 0o755); err != nil {
-		return err
+		return false, err
 	}
 	for key, src := range entries {
 		if err := addInput(ctx, stage, filepath.Abs, input{Src: src, Dest: path.Join(dest, key)}); err != nil {
-			return fmt.Errorf("staging tool runfile %q: %w", key, err)
+			return false, fmt.Errorf("staging tool runfile %q: %w", key, err)
 		}
 	}
-	return nil
+	return true, nil
 }
 
 // A Bazel runfiles tree may contain absolute aliases to declared action inputs.

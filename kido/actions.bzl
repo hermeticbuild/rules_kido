@@ -34,7 +34,6 @@ def _action_config(config):
         "env": config.env,
         "image": backend.image.path,
         "image_ref": backend.image_ref,
-        "inputs": [{"src": file.path, "dest": file.path} for file in config.inputs],
         "kido": backend.kido.path,
         "outputs": [
             {"src": file.path, "dest": file.path, "directory": file.is_directory}
@@ -45,10 +44,14 @@ def _action_config(config):
         "qemu_img": backend.qemu.qemu_img.path,
         "tool": config.payload.path,
     }
+    if config.is_provider:
+        spec["tool_runfiles_dir"] = config.payload.path + ".runfiles"
     if config.manifest:
         spec["tool_runfiles_manifest"] = config.manifest.path
-        spec["tool_runfiles_dir"] = config.payload.path + ".runfiles"
-    return json.encode(spec)
+    return json.encode(spec)[:-1] + ', "inputs": ['
+
+def _action_input(file):
+    return json.encode({"src": file.path, "dest": file.path})
 
 def _run(
         ctx,
@@ -111,13 +114,17 @@ def _run(
     payload = executable.executable if is_provider else executable
     if payload == None:
         fail("darwin_actions.run requires an executable file")
-    tools = tools.to_list() if type(tools) == "depset" else tools
-    staged_tools = []
+    tools = [tools] if type(tools) == "depset" else tools
+    staged_tools = [payload]
+    input_sets = [input_set]
     for tool in tools:
-        file = tool.executable if type(tool) == "FilesToRunProvider" else tool
-        if file != None:
-            staged_tools.append(file)
-    input_set = depset([payload] + staged_tools, transitive = [input_set])
+        if type(tool) == "depset":
+            input_sets.append(tool)
+        else:
+            file = tool.executable if type(tool) == "FilesToRunProvider" else tool
+            if file != None:
+                staged_tools.append(file)
+    input_set = depset(staged_tools, transitive = input_sets)
 
     # Serialize the files under this action's path mapper. A separate write
     # action could choose a different output path mapping.
@@ -125,11 +132,16 @@ def _run(
     config.add_all([struct(
         backend = backend,
         env = env,
-        inputs = input_set.to_list(),
+        is_provider = is_provider,
         manifest = executable.runfiles_manifest if is_provider else None,
         outputs = outputs,
         payload = payload,
     )], map_each = _action_config)
+
+    # The param file stays a single JSON object. Whitespace between its lines
+    # lets Args emit the input array without flattening its depset in analysis.
+    config.add_joined(input_set, join_with = ",", map_each = _action_input, expand_directories = False)
+    config.add("]}")
     config.set_param_file_format("multiline")
     config.use_param_file("%s", use_always = True)
     ctx.actions.run(

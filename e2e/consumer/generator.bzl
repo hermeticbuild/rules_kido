@@ -31,7 +31,7 @@ def _generator_impl(ctx):
         executable = ctx.file.binary,
         arguments = [args],
         env = env,
-        inputs = [source],
+        inputs = depset([source]),
         outputs = outputs,
         mnemonic = "DarwinGenerator",
     )
@@ -46,5 +46,19 @@ darwin_generator = rule(
     },
     exec_groups = {
         "darwin": exec_group(toolchains = [darwin_actions.toolchain_type]),
+    },
+)
+
+def _runfiles_aliases_impl(ctx):
+    return [DefaultInfo(runfiles = ctx.runfiles(
+        symlinks = {"nested aliases/wrapper input.txt": ctx.file.data},
+        root_symlinks = {"root aliases/tree": ctx.file.tree},
+    ))]
+
+runfiles_aliases = rule(
+    implementation = _runfiles_aliases_impl,
+    attrs = {
+        "data": attr.label(allow_single_file = True),
+        "tree": attr.label(allow_single_file = True),
     },
 )

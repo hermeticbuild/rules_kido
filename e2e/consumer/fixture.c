@@ -22,6 +22,17 @@ static int copy_line(FILE *out, const char *path) {
     return copied;
 }
 
+static int check_wrapper_runfiles(FILE *out) {
+    const char *runfiles = getenv("RUNFILES_DIR");
+    if (!runfiles) {
+        fputs("Expected RUNFILES_DIR\n", stderr);
+        return 0;
+    }
+    char path[PATH_MAX];
+    int length = snprintf(path, sizeof(path), "%s/root aliases/tree/wrapper_input.txt", runfiles);
+    return length >= 0 && (size_t)length < sizeof(path) && copy_line(out, path);
+}
+
 static int write_tree(const char *directory, const char *input) {
     char path[PATH_MAX];
     int length = snprintf(path, sizeof(path), "%s/nested/result.txt", directory);
@@ -74,7 +85,8 @@ int main(int argc, char **argv) {
     if (value) {
         fprintf(out, "env=<%s>\n", value);
     }
-    int copied = copy_line(out, argv[1]) && (argc != 7 || copy_line(out, argv[6]));
+    int copied = copy_line(out, argv[1]) &&
+                 (argc != 7 || (copy_line(out, argv[6]) && check_wrapper_runfiles(out)));
     if (fclose(out) != 0 || !copied) {
         return 5;
     }
