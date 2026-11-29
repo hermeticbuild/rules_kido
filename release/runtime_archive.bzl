@@ -10,8 +10,6 @@ def _runtime_mtree_impl(ctx):
     for file in ctx.files.metadata:
         # External repository short paths start with ../<repository>/.
         members[file.short_path.split("/", 2)[2]] = file
-    for file in ctx.files.patches:
-        members["sources/" + file.basename] = file
 
     lines = ["#mtree"]
     for name in sorted(members):
@@ -32,7 +30,6 @@ _runtime_mtree = rule(
     attrs = {
         "kido": attr.label(allow_single_file = True, mandatory = True),
         "metadata": attr.label(allow_files = True, mandatory = True),
-        "patches": attr.label_list(allow_files = [".patch"], mandatory = True),
         "runner": attr.label(allow_single_file = True, mandatory = True),
     },
 )
@@ -49,16 +46,16 @@ _coreutils_binary = rule(
     toolchains = [_COREUTILS_TYPE],
 )
 
-def runtime_release(name, *, kido_amd64, kido_arm64, metadata, patches, runner_amd64, runner_arm64):
+def runtime_release(name, *, kido_amd64, kido_arm64, metadata, runner_amd64, runner_arm64):
     """Create the two runtime archives and their checksum manifest."""
     archives = []
     for arch, kido, runner in [("amd64", kido_amd64, runner_amd64), ("arm64", kido_arm64, runner_arm64)]:
         archive = "kido-runtime-linux-{}.tar.gz".format(arch)
         mtree_target = name + "_" + arch + "_mtree"
-        _runtime_mtree(name = mtree_target, kido = kido, metadata = metadata, patches = patches, runner = runner)
+        _runtime_mtree(name = mtree_target, kido = kido, metadata = metadata, runner = runner)
         tar(
             name = name + "_" + arch,
-            srcs = [kido, runner, metadata] + patches,
+            srcs = [kido, runner, metadata],
             args = ["--format=ustar"],
             compress = "gzip",
             compute_unused_inputs = 0,

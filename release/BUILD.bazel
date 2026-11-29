@@ -69,10 +69,6 @@ runtime_release(
     kido_amd64 = "kido_amd64",
     kido_arm64 = "kido_arm64",
     metadata = "@runtime_metadata//:files",
-    patches = [
-        "kido-build.patch",
-        "@rules_kido_source//runner:patches",
-    ],
     runner_amd64 = "kido_runner_amd64",
     runner_arm64 = "kido_runner_arm64",
 )
