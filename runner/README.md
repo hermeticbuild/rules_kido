@@ -19,6 +19,11 @@ When updating the Kido pin, update the CLI version in `release/kido-build.patch`
 and refresh the license inventory in `release/runtime_metadata.bzl` alongside
 the new upstream dependencies.
 
+For workers that run builds as root or report overlay filesystem blocks,
+`bazel test --config=runtime_regressions //:runtime_tests` runs the runner and
+Kido patch regressions. CI runs the full package suites on a hosted Linux
+runner.
+
 Publish runtime archives under their own immutable `runtime-vX.Y.Z` tag. Update
 the runtime tag and archive digests in `kido/private/repositories.bzl` before
 creating the rules module's immutable `vX.Y.Z` source release.

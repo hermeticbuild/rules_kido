@@ -2,3 +2,5 @@ common --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
 common --repo_env=BAZEL_NO_APPLE_CPP_TOOLCHAIN=1
 common --incompatible_strict_action_env
 build --@rules_go//go/config:pure
+
+test:runtime_regressions --test_filter=^Test(CopyOutputTree|FindDisks|LinuxQEMUAccelConfig|OCI(UnreportedCapacity|ReportedExhaustion))
