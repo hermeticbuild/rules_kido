@@ -14,11 +14,12 @@ fi
 
 case "$kind" in
   source)
-    "$wrapper" payload_input.txt - 'space value' '' '$literal' wrapper_input.txt > "$TEST_TMPDIR/wrapper"
+    "$wrapper" payload_input.txt - 'space value' '' '$literal' 'nested aliases/wrapper input.txt' > "$TEST_TMPDIR/wrapper"
     diff -u - "$TEST_TMPDIR/wrapper" <<'EXPECTED'
 Darwin arm64
 values=<space value><><$literal>
 payload runfile
+wrapper runfile
 wrapper runfile
 EXPECTED
     diff -u - 'source_result/output file.txt' <<'EXPECTED'
