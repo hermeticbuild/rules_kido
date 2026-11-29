@@ -40,9 +40,9 @@ def _action_config(config):
             {"src": file.path, "dest": file.path, "directory": file.is_directory}
             for file in config.outputs
         ],
-        "qemu": backend.qemu.path,
-        "qemu_data": backend.qemu_data.path,
-        "qemu_img": backend.qemu_img.path,
+        "qemu": backend.qemu.qemu_system.path,
+        "qemu_data": backend.qemu.system_data_anchor.path,
+        "qemu_img": backend.qemu.qemu_img.path,
         "tool": config.payload.path,
     }
     if config.manifest:

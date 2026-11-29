@@ -6,8 +6,21 @@ load(":repositories.bzl", "GUEST_IMAGE")
 RUNNER_TYPE = Label("//kido:runner_toolchain_type")
 WRAPPER_TYPE = Label("//kido:wrapper_toolchain_type")
 
+DarwinRunnerInfo = provider(
+    doc = "The execution backend for a Darwin arm64 payload. Only backend is set for native execution.",
+    fields = {
+        "backend": "Either native or kido.",
+        "files": "Depset of guest image, Kido CLI, and QEMU runtime files.",
+        "image": "File marking the root of the guest OCI image.",
+        "image_ref": "Reference of the pinned guest image.",
+        "kido": "Kido CLI executable File.",
+        "launcher": "Linux Kido runner executable File.",
+        "qemu": "QemuSystemToolchainInfo for the Linux execution architecture.",
+    },
+)
+
 def _native_impl(_ctx):
-    return [platform_common.ToolchainInfo(darwin = struct(backend = "native"))]
+    return [platform_common.ToolchainInfo(darwin = DarwinRunnerInfo(backend = "native"))]
 
 _native = rule(implementation = _native_impl)
 
@@ -15,16 +28,14 @@ def _linux_impl(ctx):
     qemu = ctx.attr.qemu[QemuSystemToolchainInfo]
     files = depset(
         [ctx.file.kido, ctx.file.image, qemu.qemu_system, qemu.qemu_img, qemu.system_data_anchor],
-        transitive = [depset(ctx.files.image_files), qemu.system_data_files],
+        transitive = [ctx.attr.image_files[DefaultInfo].files, qemu.system_data_files],
     )
-    return [platform_common.ToolchainInfo(darwin = struct(
+    return [platform_common.ToolchainInfo(darwin = DarwinRunnerInfo(
         backend = "kido",
         files = files,
         launcher = ctx.file.launcher,
         kido = ctx.file.kido,
-        qemu = qemu.qemu_system,
-        qemu_img = qemu.qemu_img,
-        qemu_data = qemu.system_data_anchor,
+        qemu = qemu,
         image = ctx.file.image,
         image_ref = GUEST_IMAGE,
     ))]

@@ -48,9 +48,9 @@ def _darwin_binary_impl(ctx):
             "inherit_env": run_environment.inherited_environment if run_environment else [],
             "inputs": _runfile_inputs(ctx, payload_runfiles),
             "kido": launcher.to_rlocation_path(backend.kido),
-            "qemu": launcher.to_rlocation_path(backend.qemu),
-            "qemu_data": launcher.to_rlocation_path(backend.qemu_data),
-            "qemu_img": launcher.to_rlocation_path(backend.qemu_img),
+            "qemu": launcher.to_rlocation_path(backend.qemu.qemu_system),
+            "qemu_data": launcher.to_rlocation_path(backend.qemu.system_data_anchor),
+            "qemu_img": launcher.to_rlocation_path(backend.qemu.qemu_img),
             "runfiles": True,
             "tool": launcher.to_rlocation_path(payload),
         }))
