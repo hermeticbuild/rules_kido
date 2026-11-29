@@ -23,6 +23,10 @@ tool's libraries and services to be available in that guest.
 Use Bazel 8.5 or later with Bzlmod. Add `bazel_dep(name = "rules_kido", version = "0.1.2")`
 and the pinned `archive_override` from the [release](https://github.com/hermeticbuild/rules_kido/releases/tag/v0.1.2)
 to your `MODULE.bazel`. The module registers its execution toolchains for you.
+To query its public targets, use `@rules_kido//kido/...` and
+`@rules_kido//platforms/...`. The [runner](runner/README.md) and
+[release](release/README.md) packages use development dependencies available in
+the ruleset checkout.
 
 ## Run an executable
 
@@ -89,7 +93,8 @@ darwin_generate = rule(
 ```
 
 On Linux, actions stage their declared inputs in the guest, run without guest
-networking, and copy declared outputs back to Bazel. See the
+networking, and copy declared outputs back to Bazel. Write each declared output
+as an independent file because Kido skips hard-linked files during copy-back. See the
 [external consumer tests](e2e/consumer) for source-built and prebuilt examples
 on all three execution platforms.
 
