@@ -60,6 +60,15 @@ jobs:
         env:
           BAZEL_CONFIG: ${{ matrix.local_config }}
         run: bazel test --config="$BAZEL_CONFIG" --test_output=all //...
+      - name: Check CLI selection across Linux architectures
+        if: matrix.local_config == 'linux_amd64'
+        run: |
+          bazel aquery --extra_toolchains=//cli_override:all \
+            --extra_execution_platforms=//:rbe_linux_amd64 --platforms=//:rbe_linux_arm64 \
+            'inputs(".*cli_override/custom-kido$", //:prebuilt_result)' | grep -F 'Mnemonic: DarwinGenerator'
+          bazel aquery --extra_toolchains=//cli_override:all \
+            --extra_execution_platforms=//:rbe_linux_arm64 --platforms=//:rbe_linux_amd64 \
+            'inputs(".*cli_override/custom-kido$", //:prebuilt_wrapper)' | grep -F 'Mnemonic: RunfilesTree'
 
   runtime-build:
     name: Runtime build

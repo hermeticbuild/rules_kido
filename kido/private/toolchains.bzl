@@ -9,6 +9,7 @@ _QEMU_EXEC_TYPE = Label("@rules_qemu//qemu:exec_toolchain_type")
 _QEMU_TARGET_TYPE = Label("@rules_qemu//qemu:target_toolchain_type")
 _QEMU_SYSTEM_TARGET = str(Label("@rules_qemu//qemu:system_target"))
 _DARWIN_GUEST = "aarch64-softmmu"
+_LINUX_CPUS = {"amd64": "x86_64", "arm64": "aarch64"}
 
 DarwinRunnerInfo = provider(
     doc = "The execution backend for a Darwin arm64 payload. Only backend is set for native execution.",
@@ -62,7 +63,6 @@ def _linux_impl(ctx, qemu_type):
 _LINUX_ATTRS = {
     "image": attr.label(allow_single_file = True, mandatory = True),
     "image_files": attr.label(allow_files = True, mandatory = True),
-    "kido": attr.label(allow_single_file = True, mandatory = True),
     "launcher": attr.label(allow_single_file = True, mandatory = True),
     "_allowlist_function_transition": attr.label(
         default = "@bazel_tools//tools/allowlists/function_transition_allowlist",
@@ -75,7 +75,9 @@ def _linux_runner_impl(ctx):
 # The consuming action's toolchain dependency pins its execution platform.
 _linux_runner = rule(
     implementation = _linux_runner_impl,
-    attrs = _LINUX_ATTRS,
+    attrs = _LINUX_ATTRS | {
+        "kido": attr.label(allow_single_file = True, cfg = "exec", mandatory = True),
+    },
     cfg = _qemu_transition,
     toolchains = [_QEMU_EXEC_TYPE],
 )
@@ -86,7 +88,9 @@ def _linux_wrapper_impl(ctx):
 # The wrapper launches QEMU on its target platform once built.
 _linux_wrapper = rule(
     implementation = _linux_wrapper_impl,
-    attrs = _LINUX_ATTRS,
+    attrs = _LINUX_ATTRS | {
+        "kido": attr.label(allow_single_file = True, mandatory = True),
+    },
     cfg = _qemu_transition,
     toolchains = [_QEMU_TARGET_TYPE],
 )
@@ -106,27 +110,43 @@ def _register(name, constraints, *, runner, wrapper):
     )
 
 # buildifier: disable=unnamed-macro
-def declare_toolchains():
-    """Declares QEMU-backed Linux and native Darwin toolchains."""
+def declare_toolchains(*, kido_clis = {}):
+    """Declares QEMU-backed Linux and native Darwin toolchains.
+
+    Call once in a BUILD package and register that package's toolchains
+    with register_toolchains("//path/to/package:all") in MODULE.bazel.
+
+    Args:
+        kido_clis: Optional map from Linux architecture ("amd64" or "arm64")
+            to a label producing a single, standalone Kido CLI executable.
+            Omitted architectures use the pinned CLI.
+    """
+    for arch in kido_clis:
+        if arch not in _LINUX_CPUS:
+            fail("Unknown Kido CLI architecture '{}', expected amd64 or arm64".format(arch))
+
     _native(name = "darwin_arm64")
     _register(
         "darwin_arm64",
-        ["@platforms//os:osx", "@platforms//cpu:aarch64"],
+        [Label("@platforms//os:osx"), Label("@platforms//cpu:aarch64")],
         runner = "darwin_arm64",
         wrapper = "darwin_arm64",
     )
 
-    for arch, cpu in [("amd64", "x86_64"), ("arm64", "aarch64")]:
+    for arch, cpu in _LINUX_CPUS.items():
         name = "linux_" + arch
+
+        # Resolve the pinned assets in rules_kido's repository mapping.
+        runtime = "@kido_runtime_linux_{}//:".format(arch)
         attrs = dict(
-            kido = "@kido_runtime_linux_{}//:kido".format(arch),
-            launcher = "@kido_runtime_linux_{}//:kido-runner".format(arch),
-            image = "@kido_guest//:index.json",
-            image_files = "@kido_guest//:image",
+            kido = kido_clis.get(arch, Label(runtime + "kido")),
+            launcher = Label(runtime + "kido-runner"),
+            image = Label("@kido_guest//:index.json"),
+            image_files = Label("@kido_guest//:image"),
             tags = ["manual"],
         )
         runner = name + "_runner_impl"
         wrapper = name + "_wrapper_impl"
         _linux_runner(name = runner, **attrs)
         _linux_wrapper(name = wrapper, **attrs)
-        _register(name, ["@platforms//os:linux", "@platforms//cpu:" + cpu], runner = runner, wrapper = wrapper)
+        _register(name, [Label("@platforms//os:linux"), Label("@platforms//cpu:" + cpu)], runner = runner, wrapper = wrapper)

@@ -16,6 +16,10 @@ through Bzlmod.
   toolchain from the consumer's broad Linux registration. It checks the x86-64
   target through QMP and boots a freestanding BIOS sector that writes an
   execution marker. Linux lanes run it alongside both Darwin tests.
+- The `cli_override` package supplies an amd64-only stand-in for a custom CLI.
+  CI selects it with `--extra_toolchains=//cli_override:all` during analysis
+  and checks the generator inputs and wrapper runfiles with different Linux
+  execution and target architectures. The execution tests use the default CLI.
 
 To run the full matrix on BuildBuddy, use a private Bazel rc containing your
 BuildBuddy headers and any instance settings:

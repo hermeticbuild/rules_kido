@@ -1,0 +1,16 @@
+load("@rules_kido//kido:toolchains.bzl", "declare_toolchains")
+
+# A stand-in for a source-built CLI. Only used during analysis.
+genrule(
+    name = "custom_cli",
+    outs = ["custom-kido"],
+    cmd = "touch $@",
+    executable = True,
+    tags = ["manual"],
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+)
+
+declare_toolchains(kido_clis = {"amd64": ":custom_cli"})

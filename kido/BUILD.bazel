@@ -2,6 +2,7 @@ exports_files(
     [
         "actions.bzl",
         "darwin_binary.bzl",
+        "toolchains.bzl",
     ],
     visibility = ["//visibility:public"],
 )
@@ -13,5 +14,5 @@ toolchain_type(
 
 toolchain_type(
     name = "wrapper_toolchain_type",
-    visibility = ["//kido:__subpackages__"],
+    visibility = ["//visibility:public"],
 )

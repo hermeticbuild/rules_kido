@@ -98,6 +98,31 @@ as an independent file because Kido skips hard-linked files during copy-back. Se
 [external consumer tests](e2e/consumer) for source-built and prebuilt examples
 on all three execution platforms.
 
+## Override the Kido CLI on Linux
+
+To use a custom Kido build, declare toolchains in a package such as
+`//tools/kido`. Each label must produce a single standalone executable for
+the specified Linux architecture. For example, to replace only the amd64 CLI,
+add the following to `tools/kido/BUILD.bazel`.
+
+```starlark
+load("@rules_kido//kido:toolchains.bzl", "declare_toolchains")
+
+declare_toolchains(kido_clis = {"amd64": "//tools:my_linux_amd64_kido"})
+```
+
+Register the package in your root `MODULE.bazel` so Bazel prefers these
+toolchains over the defaults.
+
+```starlark
+register_toolchains("//tools/kido:all")
+```
+
+The keys are `amd64` and `arm64`. Omitted architectures keep the pinned CLI.
+`darwin_actions` selects the CLI for the action's execution platform and
+`darwin_binary` selects it for the wrapper's target platform. Both keep the
+pinned runner, QEMU, and guest. Native macOS execution is unchanged.
+
 ## Licenses
 
 The Bazel rules and launcher are under [Apache 2.0](LICENSE). The runtime uses
